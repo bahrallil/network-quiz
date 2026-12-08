@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Amphi Quiz</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: a lecture-hall control desk. Cool paper ground, one blue for actions, big mono numerals for the timer and the join code. */
+:root{
+  color-scheme:light;
+  --bg:#EDF0F5; --surface:#FFFFFF; --ink:#141C26; --muted:#556275; --line:#D2D9E3;
+  --accent:#2147D6; --accent-ink:#FFFFFF; --accent-soft:#E2E8FC;
+  --ok:#0F7A57; --ok-soft:#DCF2E8; --bad:#B4302A; --bad-soft:#FBE3E1;
+  --font-display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0E141B; --surface:#17202B; --ink:#E8EDF3; --muted:#95A2B4; --line:#2A3646;
+    --accent:#7C99FF; --accent-ink:#0B1220; --accent-soft:#1F2C4F;
+    --ok:#46D19A; --ok-soft:#133B2E; --bad:#FF8680; --bad-soft:#4A1F1D;
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance; line-height:1.15}
+p{margin:0}
+.top{max-width:900px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding-block:16px 8px; flex-wrap:wrap}
+.brand{font:800 20px var(--font-display); letter-spacing:-.01em}
+.brand small{font:500 12px var(--font-body); color:var(--muted); margin-left:8px; letter-spacing:.06em; text-transform:uppercase}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--surface)}
+.seg button{border:0; background:transparent; color:var(--muted); font:600 13px var(--font-body); padding:7px 14px; cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink)}
+main{max-width:900px; margin:0 auto; padding-block:12px 48px; min-width:0}
+.stack{display:flex; flex-direction:column; gap:18px; min-width:0}
+.row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.meta{font:600 12px var(--font-body); letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:20px; min-width:0}
+.lead{font-size:17px; color:var(--muted); max-width:62ch}
+label,.lbl{display:block; font:600 13px var(--font-body); margin-bottom:6px}
+input[type=text],input[type=password],input[type=number],select,textarea{
+  width:100%; font:15px var(--font-body); color:var(--ink); background:var(--bg);
+  border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+}
+textarea{resize:vertical; min-height:70px}
+input[type=file]{font:14px var(--font-body); color:var(--muted); max-width:100%}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px}
+.btn{
+  border:1px solid var(--line); background:var(--surface); color:var(--ink); font:600 14px var(--font-body);
+  padding:10px 16px; border-radius:8px; cursor:pointer;
+}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.btn.big{padding:14px 22px; font-size:16px}
+.btn[disabled]{opacity:.5; cursor:not-allowed}
+.btn.danger{color:var(--bad); border-color:var(--bad)}
+.notice{border:1px solid var(--line); border-left:4px solid var(--accent); background:var(--surface); padding:12px 14px; border-radius:8px}
+.notice.err{border-left-color:var(--bad)}
+.codebox{font:700 clamp(44px,12vw,84px)/1 var(--font-mono); letter-spacing:.12em}
+.qr{background:#fff; padding:14px; border-radius:10px; display:inline-block; line-height:0}
+.lobby{display:grid; grid-template-columns:auto 1fr; gap:28px; align-items:start}
+@media (max-width:640px){.lobby{grid-template-columns:1fr}}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{background:var(--accent-soft); color:var(--ink); border-radius:999px; padding:4px 12px; font-weight:500}
+.timer{display:flex; gap:14px; align-items:center}
+.timer-track{flex:1; height:10px; background:var(--line); border-radius:5px; overflow:hidden}
+.timer-track i{display:block; height:100%; width:100%; background:var(--accent); transform-origin:left}
+.timer.low .timer-track i{background:var(--bad)}
+.timer-num{font:700 30px var(--font-mono); min-width:2.2ch; text-align:right}
+.qtext{font-size:clamp(22px,4.6vw,32px); font-weight:800}
+.opts{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px}
+.opt{
+  display:flex; gap:12px; align-items:center; text-align:left; width:100%;
+  border:2px solid var(--line); background:var(--surface); color:var(--ink);
+  border-radius:10px; padding:14px 16px; font:500 16px var(--font-body); cursor:pointer; min-width:0;
+}
+.opt[disabled]{cursor:default}
+.opt .ltr{flex:none; width:30px; height:30px; display:grid; place-items:center; border-radius:6px; background:var(--accent-soft); font:700 14px var(--font-mono)}
+.opt .txt{min-width:0; overflow-wrap:anywhere; flex:1}
+.opt.sel{border-color:var(--accent); background:var(--accent-soft)}
+.opt.right{border-color:var(--ok); background:var(--ok-soft)}
+.opt.wrong{border-color:var(--bad); background:var(--bad-soft)}
+.opt .tag{flex:none; font:700 12px var(--font-body); letter-spacing:.04em; text-transform:uppercase}
+.bar{height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:6px}
+.bar i{display:block; height:100%; background:var(--accent)}
+.opt.right .bar i{background:var(--ok)}
+.board{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
+.board li{display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface)}
+.board li.me{border-color:var(--accent); background:var(--accent-soft)}
+.board .rk{font:700 15px var(--font-mono); color:var(--muted)}
+.board .nm{min-width:0; overflow-wrap:anywhere; font-weight:600}
+.board .sc{font:700 15px var(--font-mono)}
+.verdict{font:800 clamp(26px,6vw,40px) var(--font-display)}
+.verdict.ok{color:var(--ok)} .verdict.bad{color:var(--bad)}
+.qcard{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:10px; min-width:0}
+.optrow{display:flex; gap:10px; align-items:center}
+.optrow input[type=radio]{flex:none; width:18px; height:18px; accent-color:var(--accent)}
+.review{display:flex; flex-direction:column; gap:12px}
+.ritem{border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; min-width:0}
+.ritem.miss{border-left:4px solid var(--bad)}
+.ritem.hit{border-left:4px solid var(--ok)}
+.ritem .why{background:var(--bg); border-radius:8px; padding:10px 12px}
+.pill{display:inline-block; font:700 12px var(--font-body); letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:999px}
+.pill.ok{background:var(--ok-soft); color:var(--ok)} .pill.bad{background:var(--bad-soft); color:var(--bad)}
+.hint{font-size:13px; color:var(--muted)}
+.wait{display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; padding-block:40px}
+.dots{display:inline-flex; gap:6px}
+.dots i{width:9px; height:9px; border-radius:50%; background:var(--accent); animation:pulse 1.2s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.2s} .dots i:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">Amphi Quiz<small id="modeLabel">live</small></div>
+</div>
+<main id="app"><p class="muted">Loading the quiz room…</p></main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+/* =====================================================================
+   STEP 1 OF SETUP: paste your Firebase web config between the braces.
+   See SETUP.md. Leave the quotes. Example of what goes in:
+     apiKey: "AIza...", authDomain: "myproj.firebaseapp.com",
+     databaseURL: "https://myproj-default-rtdb.firebaseio.com", projectId: "myproj", appId: "1:123:web:abc"
+   ===================================================================== */
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAcEO3axWF_snWPpUuwIJqeXtOfhnoADfs",
+  authDomain:  "network-quiz-230a1.firebaseapp.com",
+  databaseURL: "https://network-quiz-230a1-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "network-quiz-230a1",
+  appId: "1:850518531338:web:ca2b4585f74e99f6022ef3"
+};
+</script>
+<script>
+(function(){
+'use strict';
+
+var app = document.getElementById('app');
+var uid = null, role = 'student', rdb = null;
+function R(path){ return rdb.ref(path); }
+
+var store = {
+  get: function(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set: function(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+  del: function(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+/* ---------- tiny DOM helper (all dynamic text goes through textContent) ---------- */
+function h(tag, props){
+  var el = document.createElement(tag);
+  var p = props || {};
+  Object.keys(p).forEach(function(k){
+    var v = p[k];
+    if (v == null || v === false) return;
+    if (k === 'class') el.className = v;
+    else if (k.slice(0,2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'hidden') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+  return el;
+}
+function append(el, kid){
+  if (kid == null || kid === false) return;
+  if (Array.isArray(kid)) { kid.forEach(function(k){ append(el, k); }); return; }
+  el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+}
+function mount(){ var kids = Array.prototype.slice.call(arguments); app.replaceChildren.apply(app, kids); }
+function notice(text, isErr){ return h('div', {class:'notice' + (isErr ? ' err' : ''), role: isErr ? 'alert' : 'status'}, text); }
+var LETTERS = 'ABCD';
+function pts(ok, t, seconds){
+  if (!ok) return 0;
+  var total = seconds * 1000;
+  return Math.round(500 + 500 * (1 - Math.min(Math.max(t, 0), total) / total));
+}
+
+/* ---------- state ---------- */
+var H = { view:'setup', tab:'api', quiz:[], topic:'', notes:'', count:10, diff:'mixed', lang:'auto', seconds:30, title:'',
+          code:null, session:null, key:null, players:[], ans:new Map(), board:[], qIndex:-1, qStarted:0,
+          tick:null, revealing:false, unsubs:[], ui:{}, genCtl:null, pasted:'' };
+var S = { view:'join', code:null, name:'', session:null, board:[], myAns:{}, players:0, review:null,
+          unsubs:[], tick:null, curQ:-2, qRecv:0, locked:false, ui:{}, onlyMiss:false, err:'' };
+
+function hashCode(){
+  var m = /^#join-(\d{4})$/.exec(location.hash || '');
+  return m ? m[1] : '';
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  var c = window.FIREBASE_CONFIG || {};
+  if (!c.apiKey || !c.databaseURL){
+    mount(h('div', {class:'stack'},
+      h('h1', {style:'font-size:32px'}, 'One setup step left'),
+      notice('This site is not connected to a database yet. Open SETUP.md, create the free Firebase project, and paste its config into the FIREBASE_CONFIG block at the top of index.html.', true)));
+    return;
+  }
+  if (!window.firebase){ mount(notice('Could not load the realtime library. Check your internet connection and reload.', true)); return; }
+  try {
+    window.firebase.initializeApp(c);
+    rdb = window.firebase.database();
+    var cred = await window.firebase.auth().signInAnonymously();
+    uid = cred.user.uid;
+  } catch(e){
+    mount(notice('Could not connect. In Firebase, open Authentication, then Sign-in method, and enable Anonymous.', true));
+    return;
+  }
+  role = location.hash === '#host' ? 'host' : 'student';
+  document.getElementById('modeLabel').textContent = role === 'host' ? 'host' : 'live';
+  window.addEventListener('hashchange', function(){ location.reload(); });
+  if (role === 'host') renderHost(); else renderStudent();
+}
+
+/* =====================================================================
+   HOST
+   ===================================================================== */
+function renderHost(){
+  if (role !== 'host') return;
+  H.ui = {};
+  if (H.view === 'setup') viewSetup();
+  else if (H.view === 'edit') viewEdit();
+  else if (H.view === 'lobby') viewLobby();
+  else if (H.view === 'question') viewHQuestion();
+  else if (H.view === 'reveal') viewHReveal();
+  else if (H.view === 'end') viewHEnd();
+}
+
+/* ----- setup: two ways to get questions ----- */
+function viewSetup(){
+  var tabApi = h('button', {type:'button', 'aria-pressed':String(H.tab === 'api'), onclick:function(){ H.tab = 'api'; renderHost(); }}, 'Generate with my API key');
+  var tabPaste = h('button', {type:'button', 'aria-pressed':String(H.tab === 'paste'), onclick:function(){ H.tab = 'paste'; renderHost(); }}, 'Paste questions from Claude');
+  var resume = store.get('amphi.code');
+  var resumeBox = resume ? h('div', {class:'notice'}, h('div', {class:'row between'},
+      h('span', {}, 'You have a session in progress: code ' + resume + '.'),
+      h('button', {class:'btn', type:'button', onclick:function(){ resumeHost(resume); }}, 'Resume it'))) : null;
+  mount(h('div', {class:'stack'},
+    h('div', {}, h('h1', {style:'font-size:clamp(30px,6vw,46px)'}, 'Run a live quiz from your course material'),
+      h('p', {class:'lead', style:'margin-top:10px'}, 'Get questions from a topic, a PDF or your notes, check them, then students join with a QR code on their phones. No account needed for them.')),
+    resumeBox,
+    h('div', {class:'seg', style:'align-self:flex-start'}, tabApi, tabPaste),
+    H.tab === 'api' ? panelApi() : panelPaste()));
+}
+
+function optionSelects(){
+  var count = h('select', {id:'count'}, [5,10,15,20].map(function(n){ return h('option', {value:String(n), selected: n === H.count}, n + ' questions'); }));
+  var diff = h('select', {id:'diff'}, [['easy','Easy'],['mixed','Mixed'],['hard','Hard (exam level)']].map(function(o){ return h('option', {value:o[0], selected:o[0] === H.diff}, o[1]); }));
+  var lang = h('select', {id:'lang'}, [['auto','Same language as the material'],['English','English'],['French','Français'],['Arabic','العربية']].map(function(o){ return h('option', {value:o[0], selected:o[0] === H.lang}, o[1]); }));
+  var secs = h('select', {id:'secs'}, [15,20,30,45,60].map(function(n){ return h('option', {value:String(n), selected:n === H.seconds}, n + ' seconds per question'); }));
+  return {count:count, diff:diff, lang:lang, secs:secs,
+    node:h('div', {class:'grid2'},
+      h('div', {}, h('label', {for:'count'}, 'Length'), count),
+      h('div', {}, h('label', {for:'diff'}, 'Difficulty'), diff),
+      h('div', {}, h('label', {for:'lang'}, 'Language'), lang),
+      h('div', {}, h('label', {for:'secs'}, 'Time limit'), secs))};
+}
+function readOptions(o){ H.count = +o.count.value; H.diff = o.diff.value; H.lang = o.lang.value; H.seconds = +o.secs.value; }
+
+function panelApi(){
+  var key = h('input', {id:'apikey', type:'password', autocomplete:'off', value:store.get('amphi.apikey') || '', placeholder:'sk-ant-…'});
+  var topic = h('input', {id:'topic', type:'text', value:H.topic, placeholder:'e.g. Normalisation of relational databases (3NF, BCNF)'});
+  var file = h('input', {id:'file', type:'file', accept:'.pdf,.txt,.md,application/pdf,text/plain'});
+  var notes = h('textarea', {id:'notes', rows:'5', placeholder:'Optional. Paste lecture notes, a syllabus or the points you want covered.'}, H.notes);
+  var o = optionSelects();
+  var status = h('div', {'aria-live':'polite'});
+  var go = h('button', {class:'btn primary big', type:'button'}, 'Generate quiz');
+  var stop = h('button', {class:'btn', type:'button', hidden:true}, 'Stop');
+  go.addEventListener('click', async function(){
+    H.topic = topic.value.trim(); H.notes = notes.value.trim(); readOptions(o);
+    var apiKey = key.value.trim();
+    var f = file.files && file.files[0];
+    if (!apiKey){ status.replaceChildren(notice('Paste your Anthropic API key first, or use the other tab.', true)); return; }
+    if (!H.topic && !H.notes && !f){ status.replaceChildren(notice('Add a topic, a PDF or some notes first.', true)); return; }
+    store.set('amphi.apikey', apiKey);
+    go.disabled = true; stop.hidden = false;
+    H.genCtl = new AbortController();
+    stop.onclick = function(){ if (H.genCtl) H.genCtl.abort(); };
+    try {
+      var material = '';
+      if (f){
+        status.replaceChildren(notice('Reading ' + f.name + '…'));
+        material = await extractFile(f, function(p, n){ status.replaceChildren(notice('Reading page ' + p + ' of ' + n + '…')); });
+        if (material.trim().length < 80) throw {code:'emptyfile'};
+      }
+      if (H.notes) material += '\n\n' + H.notes;
+      material = material.slice(0, 120000);
+      status.replaceChildren(notice('Claude is writing the questions. This can take up to a minute.'));
+      var quiz = await generateQuiz(material, apiKey, H.genCtl.signal);
+      H.title = H.topic || (f ? f.name.replace(/\.[^.]+$/, '') : 'Quiz');
+      H.quiz = quiz; H.view = 'edit'; renderHost();
+    } catch(e){
+      status.replaceChildren(notice(errCopy(e), !(e && e.code === 'cancelled')));
+    } finally { go.disabled = false; stop.hidden = true; H.genCtl = null; }
+  });
+  return h('div', {class:'panel stack'},
+    h('div', {}, h('label', {for:'apikey'}, 'Anthropic API key'), key,
+      h('p', {class:'hint', style:'margin-top:6px'}, 'Stored only in this browser and sent only to Anthropic. A 10-question quiz costs a few cents. Create a key at console.anthropic.com.')),
+    h('div', {}, h('label', {for:'topic'}, 'Topic'), topic),
+    h('div', {}, h('label', {for:'file'}, 'Course PDF or text file'), file, h('p', {class:'hint', style:'margin-top:6px'}, 'PDFs need selectable text. For scanned slides, paste the text below.')),
+    h('div', {}, h('label', {for:'notes'}, 'Notes'), notes),
+    o.node,
+    h('div', {class:'row'}, go, stop), status);
+}
+
+function buildPrompt(material, opts){
+  var langLine = H.lang === 'auto' ? 'the same language as the material or topic' : H.lang;
+  var diffLine = {easy:'easy: recall and recognition', mixed:'mixed: some recall, mostly application', hard:'hard: exam level, applying and comparing concepts'}[H.diff];
+  return 'You write multiple-choice quiz questions for a university course.\n' +
+    (material ? 'Base every question ONLY on the course material at the end of this message. Do not ask about anything the material does not cover.\n'
+              : 'Use the topic and standard university-level knowledge of it.\n') +
+    'Topic: ' + (H.topic || '(taken from the material)') + '\n' +
+    'Write exactly ' + H.count + ' questions. Difficulty: ' + diffLine + '. Language: ' + langLine + '.\n' +
+    'Rules: each question has exactly 4 options and exactly one correct option; vary the position of the correct option; ' +
+    'wrong options must be plausible, never jokes; no "all of the above" or "none of the above"; each question must stand on its own; ' +
+    'question under 220 characters, each option under 90 characters; ' +
+    'explanation: 1 to 3 sentences saying why the answer is right and what mistake leads to the wrong options.\n' +
+    'Reply with only a JSON array like [{"q":"...","options":["...","...","...","..."],"answer":0,"explanation":"..."}] where answer is the 0-based index of the correct option.' +
+    (material ? '\n\n--- COURSE MATERIAL ---\n' + material : '');
+}
+
+function normalizeQuiz(arr){
+  if (!Array.isArray(arr)) throw {code:'invalid_json'};
+  var clean = arr.filter(function(x){
+    return x && typeof x.q === 'string' && Array.isArray(x.options) && x.options.length === 4 &&
+      x.options.every(function(o){ return typeof o === 'string'; }) && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < 4;
+  }).map(function(x){ return {q:x.q.trim(), options:x.options.map(function(o){ return o.trim(); }), answer:x.answer, explanation:String(x.explanation || '').trim()}; });
+  if (!clean.length) throw {code:'invalid_json'};
+  return clean.slice(0, 30);
+}
+function parseJsonLoose(text){
+  var a = text.indexOf('['), b = text.lastIndexOf(']');
+  if (a < 0 || b <= a) throw {code:'invalid_json'};
+  try { return JSON.parse(text.slice(a, b + 1)); } catch(e){ throw {code:'invalid_json'}; }
+}
+
+async function generateQuiz(material, apiKey, signal){
+  var res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', signal:signal,
+      headers:{'content-type':'application/json', 'x-api-key':apiKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-5-5', max_tokens:8000, messages:[{role:'user', content:buildPrompt(material)}]})
+    });
+  } catch(e){
+    if (e && e.name === 'AbortError') throw {code:'cancelled'};
+    throw {code:'network'};
+  }
+  if (res.status === 401) throw {code:'badkey'};
+  if (res.status === 429) throw {code:'rate_limited'};
+  if (!res.ok) throw {code:'upstream_error'};
+  var j = await res.json();
+  var text = (j.content || []).map(function(c){ return c.text || ''; }).join('');
+  return normalizeQuiz(parseJsonLoose(text));
+}
+
+function panelPaste(){
+  var o = optionSelects();
+  var topic = h('input', {id:'ptopic', type:'text', value:H.topic, placeholder:'Quiz title, e.g. Chapter 3: Transactions'});
+  var area = h('textarea', {id:'pasted', rows:'9', placeholder:'Paste the JSON array that Claude gave you here.'}, H.pasted);
+  var status = h('div', {'aria-live':'polite'});
+  var promptBox = h('textarea', {id:'promptbox', rows:'6', readonly:true});
+  function refreshPrompt(){ H.topic = topic.value.trim(); readOptions(o); promptBox.value = buildPrompt('', {}); }
+  [topic, o.count, o.diff, o.lang].forEach(function(el){ el.addEventListener('input', refreshPrompt); el.addEventListener('change', refreshPrompt); });
+  refreshPrompt();
+  var copy = h('button', {class:'btn', type:'button', onclick:async function(){
+    try { await navigator.clipboard.writeText(promptBox.value); status.replaceChildren(notice('Prompt copied. Paste it into Claude along with your PDF or notes.')); }
+    catch(e){ promptBox.select(); status.replaceChildren(notice('Select the text above and copy it.')); }
+  }}, 'Copy the prompt');
+  var load = h('button', {class:'btn primary big', type:'button', onclick:function(){
+    H.pasted = area.value; H.topic = topic.value.trim(); readOptions(o);
+    try { H.quiz = normalizeQuiz(parseJsonLoose(area.value)); H.title = H.topic || 'Quiz'; H.view = 'edit'; renderHost(); }
+    catch(e){ status.replaceChildren(notice(errCopy(e), true)); }
+  }}, 'Load these questions');
+  return h('div', {class:'panel stack'},
+    h('p', {class:'lead'}, 'No API key needed. Upload your PDF to Claude (claude.ai), send it this prompt, and paste the answer below.'),
+    h('div', {}, h('label', {for:'ptopic'}, 'Quiz title'), topic),
+    o.node,
+    h('div', {}, h('label', {for:'promptbox'}, 'Prompt for Claude'), promptBox, h('div', {class:'row', style:'margin-top:8px'}, copy)),
+    h('div', {}, h('label', {for:'pasted'}, 'Claude\'s answer (JSON)'), area),
+    h('div', {class:'row'}, load), status);
+}
+
+async function extractFile(f, onProgress){
+  var name = f.name.toLowerCase();
+  if (name.endsWith('.pdf') || f.type === 'application/pdf'){
+    if (!window.pdfjsLib) throw {code:'nopdf'};
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var buf = await f.arrayBuffer();
+    var pdf = await window.pdfjsLib.getDocument({data:buf, isEvalSupported:false, useWorkerFetch:false, disableFontFace:true}).promise;
+    var out = '';
+    for (var p = 1; p <= pdf.numPages && out.length < 150000; p++){
+      var page = await pdf.getPage(p);
+      var tc = await page.getTextContent();
+      out += tc.items.map(function(i){ return i.str; }).join(' ') + '\n\n';
+      onProgress(p, pdf.numPages);
+    }
+    return out;
+  }
+  return await f.text();
+}
+
+function errCopy(e){
+  var c = e && e.code;
+  if (c === 'cancelled') return 'Stopped.';
+  if (c === 'emptyfile') return 'No selectable text was found in that file. Paste the text into Notes or type a topic instead.';
+  if (c === 'nopdf') return 'The PDF reader did not load. Paste the text into Notes or try again.';
+  if (c === 'badkey') return 'Anthropic rejected that API key. Check it and try again.';
+  if (c === 'rate_limited') return 'Too many requests right now. Wait a moment and try again.';
+  if (c === 'network') return 'Could not reach Anthropic. Check your connection and try again.';
+  if (c === 'invalid_json') return 'That could not be read as a list of questions. Make sure it is the JSON array only.';
+  return 'Generation failed. Try again in a moment.';
+}
+
+/* ----- review and edit the questions ----- */
+function viewEdit(){
+  var cards = H.quiz.map(function(it, i){
+    var q = h('textarea', {rows:'2', 'aria-label':'Question ' + (i + 1), dir:'auto', oninput:function(e){ it.q = e.target.value; }}, it.q);
+    var opts = it.options.map(function(o, j){
+      return h('div', {class:'optrow'},
+        h('input', {type:'radio', name:'correct' + i, checked: it.answer === j, 'aria-label':'Option ' + LETTERS[j] + ' is correct', onchange:function(){ it.answer = j; }}),
+        h('span', {class:'meta', style:'width:1.2em'}, LETTERS[j]),
+        h('input', {type:'text', value:o, dir:'auto', 'aria-label':'Option ' + LETTERS[j], oninput:function(e){ it.options[j] = e.target.value; }}));
+    });
+    var ex = h('textarea', {rows:'2', 'aria-label':'Explanation ' + (i + 1), dir:'auto', oninput:function(e){ it.explanation = e.target.value; }}, it.explanation);
+    return h('section', {class:'qcard'},
+      h('div', {class:'row between'}, h('span', {class:'meta'}, 'Question ' + (i + 1)),
+        h('button', {class:'btn', type:'button', onclick:function(){ H.quiz.splice(i, 1); renderHost(); }}, 'Remove')),
+      q, opts, h('div', {}, h('div', {class:'lbl'}, 'Explanation shown in the end review'), ex));
+  });
+  var msg = h('div', {'aria-live':'polite'});
+  var start = h('button', {class:'btn primary big', type:'button', disabled: !H.quiz.length}, 'Start live session');
+  start.addEventListener('click', async function(){
+    var bad = H.quiz.some(function(it){ return !it.q.trim() || it.options.some(function(o){ return !o.trim(); }); });
+    if (bad){ msg.replaceChildren(notice('Every question needs a text and four options.', true)); return; }
+    start.disabled = true;
+    try { await createSession(); }
+    catch(e){ msg.replaceChildren(notice('The session could not be created. Check the database rules (SETUP.md, step 4) and try again.', true)); start.disabled = false; }
+  });
+  mount(h('div', {class:'stack'},
+    h('div', {}, h('h2', {style:'font-size:28px'}, 'Check the questions'),
+      h('p', {class:'lead', style:'margin-top:6px'}, 'Edit any text and pick the correct option. Students never see the answers or explanations until the end.')),
+    cards, msg,
+    h('div', {class:'row'}, start,
+      h('button', {class:'btn', type:'button', onclick:function(){ H.view = 'setup'; renderHost(); }}, 'Back to material'))));
+}
+
+async function createSession(){
+  var code = '';
+  for (var k = 0; k < 10; k++){
+    code = String(Math.floor(1000 + Math.random() * 9000));
+    var ex = await R('sessions/' + code).get();
+    if (!ex.exists()) break;
+  }
+  var quiz = H.quiz;
+  var session = {hostUid:uid, code:code, title:H.title, status:'lobby', qIndex:-1, total:quiz.length, seconds:H.seconds,
+    questions:quiz.map(function(x){ return {q:x.q, o:x.options}; }), qStartedAt:0, correct:-1, createdAt:Date.now()};
+  var key = {hostUid:uid, answers:quiz.map(function(x){ return x.answer; }), explanations:quiz.map(function(x){ return x.explanation || ''; })};
+  await R('keys/' + code).set(key);
+  await R('sessions/' + code).set(session);
+  await R('scores/' + code).set({upTo:-1});
+  H.code = code; H.session = session; H.key = key; H.seconds = session.seconds; H.qIndex = -1; H.board = [];
+  store.set('amphi.code', code);
+  hostSubscribe();
+  H.view = 'lobby'; renderHost();
+}
+
+function hostSubscribe(){
+  hostUnsubscribe();
+  H.players = []; H.ans = new Map();
+  var pr = R('players/' + H.code), ar = R('ans/' + H.code);
+  var ph = pr.on('value', function(snap){
+    var v = snap.val() || {};
+    H.players = Object.keys(v).map(function(id){ return {id:id, name:String((v[id] && v[id].name) || 'Student')}; });
+    if (H.view === 'lobby' && role === 'host') updateLobby();
+    if (H.view === 'question' && role === 'host') updateAnswered();
+  }, function(){});
+  var ah = ar.on('value', function(snap){
+    var v = snap.val() || {}, m = new Map();
+    Object.keys(v).forEach(function(id){ m.set(id, v[id]); });
+    H.ans = m;
+    if (H.view === 'question' && role === 'host') updateAnswered();
+  }, function(){});
+  H.unsubs.push(function(){ pr.off('value', ph); }, function(){ ar.off('value', ah); });
+}
+function hostUnsubscribe(){ H.unsubs.forEach(function(u){ try { u(); } catch(e){} }); H.unsubs = []; }
+
+async function resumeHost(code){
+  try {
+    var s = await R('sessions/' + code).get();
+    var k = await R('keys/' + code).get();
+    if (!s.exists() || !k.exists()){ store.del('amphi.code'); H.view = 'setup'; renderHost(); return; }
+    H.code = code; H.session = s.val(); H.key = k.val(); H.seconds = H.session.seconds;
+    H.key.answers = Array.prototype.slice.call(H.key.answers || []);
+    H.key.explanations = Array.prototype.slice.call(H.key.explanations || []);
+    H.session.questions = Array.prototype.slice.call(H.session.questions || []);
+    H.qIndex = H.session.qIndex; H.qStarted = H.session.qStartedAt;
+    var sc = await R('scores/' + code).get();
+    H.board = (sc.exists() && sc.val().board) || [];
+    hostSubscribe();
+    var st = H.session.status;
+    H.view = st === 'lobby' ? 'lobby' : st === 'question' ? 'question' : st === 'reveal' ? 'reveal' : 'end';
+    H.revealing = false;
+    renderHost();
+    if (H.view === 'question') startTicker();
+  } catch(e){
+    mount(notice('That session could not be loaded. Use the same browser you started it in.', true));
+  }
+}
+
+/* ----- lobby with QR code ----- */
+function joinUrl(){ return location.href.split('#')[0] + '#join-' + H.code; }
+function viewLobby(){
+  var qrBox = h('div', {class:'qr', id:'qr'});
+  var plist = h('div', {class:'chips', id:'plist'});
+  var pcount = h('span', {id:'pcount'}, '0');
+  var startBtn = h('button', {class:'btn primary big', type:'button', disabled:true, onclick:function(){ startQuestion(0); }}, 'Start the quiz');
+  H.ui = {plist:plist, pcount:pcount, startBtn:startBtn};
+  var url = joinUrl();
+  if (window.QRCode){
+    try { new window.QRCode(qrBox, {text:url, width:220, height:220, colorDark:'#000000', colorLight:'#ffffff', correctLevel:window.QRCode.CorrectLevel.M}); }
+    catch(e){ qrBox.textContent = 'QR code unavailable'; }
+  } else { qrBox.textContent = 'QR code unavailable'; }
+  mount(h('div', {class:'stack'},
+    h('div', {}, h('span', {class:'meta'}, H.session.title), h('h2', {style:'font-size:28px; margin-top:4px'}, 'Students can join now')),
+    h('div', {class:'panel lobby'}, qrBox,
+      h('div', {class:'stack'},
+        h('div', {}, h('div', {class:'meta'}, 'Join code'), h('div', {class:'codebox'}, H.code)),
+        h('p', {class:'muted'}, 'Scan the QR code, enter a name, and wait. No account is needed.'),
+        h('p', {class:'hint', style:'overflow-wrap:anywhere'}, url))),
+    h('div', {class:'panel stack'},
+      h('div', {class:'row between'}, h('h3', {style:'font-size:20px'}, 'In the room'), h('span', {class:'muted'}, pcount, ' joined')),
+      plist),
+    h('div', {class:'row'}, startBtn,
+      h('button', {class:'btn', type:'button', onclick:closeSession}, 'Cancel session'))));
+  updateLobby();
+}
+function updateLobby(){
+  var u = H.ui;
+  if (!u.plist) return;
+  u.plist.replaceChildren.apply(u.plist, H.players.length
+    ? H.players.map(function(p){ return h('span', {class:'chip', dir:'auto'}, p.name); })
+    : [h('span', {class:'muted'}, 'Waiting for the first student…')]);
+  u.pcount.textContent = String(H.players.length);
+  u.startBtn.disabled = !H.players.length;
+}
+
+/* ----- running the questions ----- */
+async function startQuestion(i){
+  H.qIndex = i; H.view = 'question'; H.revealing = false; H.qStarted = Date.now();
+  H.session.status = 'question'; H.session.qIndex = i; H.session.qStartedAt = H.qStarted; H.session.correct = -1;
+  try {
+    await R('sessions/' + H.code).update({status:'question', qIndex:i, qStartedAt:H.qStarted, correct:-1});
+  } catch(e){ mount(notice('Could not start the question. Check your connection.', true)); return; }
+  renderHost();
+  startTicker();
+}
+function answeredCount(){
+  var n = 0, i = H.qIndex;
+  H.players.forEach(function(p){ var d = H.ans.get(p.id); if (d && d.a && d.a[i]) n++; });
+  return n;
+}
+function updateAnswered(){
+  var u = H.ui;
+  if (u && u.ans){ u.ans.textContent = String(answeredCount()); u.pc.textContent = String(H.players.length); }
+}
+function startTicker(){
+  stopTicker();
+  H.tick = setInterval(function(){
+    if (H.view !== 'question') return;
+    var total = H.seconds * 1000, el = Date.now() - H.qStarted, left = Math.max(0, total - el);
+    var u = H.ui;
+    if (u && u.num && document.body.contains(u.num)){
+      u.num.textContent = String(Math.ceil(left / 1000));
+      u.bar.style.transform = 'scaleX(' + (left / total) + ')';
+      u.timer.classList.toggle('low', left <= 5000);
+    }
+    var everyone = H.players.length > 0 && answeredCount() >= H.players.length;
+    if (el >= total + 1500 || (everyone && el > 1200)) revealNow();
+  }, 200);
+}
+function stopTicker(){ if (H.tick){ clearInterval(H.tick); H.tick = null; } }
+
+function computeBoard(upTo){
+  var answers = H.key.answers, sec = H.seconds;
+  var rows = H.players.map(function(p){
+    var d = H.ans.get(p.id), score = 0, correct = 0;
+    for (var q = 0; q <= upTo; q++){
+      var a = d && d.a && d.a[q];
+      if (a && a.c === answers[q]){ score += pts(true, a.t || 0, sec); correct++; }
+    }
+    return {u:p.id, n:p.name, s:score, c:correct};
+  });
+  rows.sort(function(a, b){ return b.s - a.s || b.c - a.c || a.n.localeCompare(b.n); });
+  return rows;
+}
+
+async function revealNow(){
+  if (H.revealing || H.view !== 'question') return;
+  H.revealing = true; stopTicker();
+  var i = H.qIndex;
+  H.board = computeBoard(i);
+  H.session.status = 'reveal'; H.session.correct = H.key.answers[i];
+  H.view = 'reveal';
+  try {
+    await R('scores/' + H.code).set({board:H.board, upTo:i});
+    await R('sessions/' + H.code).update({status:'reveal', correct:H.key.answers[i]});
+  } catch(e){}
+  renderHost();
+}
+
+async function finishQuiz(){
+  var last = H.session.total - 1;
+  H.board = computeBoard(last);
+  var items = H.session.questions.map(function(q, i){ return {q:q.q, o:q.o, a:H.key.answers[i], e:H.key.explanations[i] || ''}; });
+  H.session.status = 'finished'; H.view = 'end';
+  try {
+    await R('reviews/' + H.code).set({items:items});
+    await R('scores/' + H.code).set({board:H.board, upTo:last});
+    await R('sessions/' + H.code).update({status:'finished'});
+  } catch(e){}
+  renderHost();
+}
+
+function optEl(i, text, opts){
+  opts = opts || {};
+  return h('div', {class:'opt' + (opts.right ? ' right' : ''), style:'cursor:default'},
+    h('span', {class:'ltr'}, LETTERS[i]),
+    h('span', {class:'txt', dir:'auto'}, text, opts.bar != null ? h('div', {class:'bar'}, h('i', {style:'width:' + opts.bar + '%'})) : null),
+    opts.right ? h('span', {class:'tag'}, 'Correct') : null,
+    opts.count != null ? h('span', {style:'font:700 15px var(--font-mono)'}, opts.count) : null);
+}
+
+function viewHQuestion(){
+  var q = H.session.questions[H.qIndex];
+  var num = h('span', {class:'timer-num'}, String(H.seconds));
+  var bar = h('i');
+  var timer = h('div', {class:'timer'}, h('div', {class:'timer-track'}, bar), num);
+  var ans = h('span', {}, '0'), pc = h('span', {}, String(H.players.length));
+  H.ui = {num:num, bar:bar, timer:timer, ans:ans, pc:pc};
+  mount(h('div', {class:'stack'},
+    h('div', {class:'meta'}, 'Question ' + (H.qIndex + 1) + ' of ' + H.session.total),
+    timer,
+    h('h2', {class:'qtext', dir:'auto'}, q.q),
+    h('div', {class:'opts'}, q.o.map(function(t, i){ return optEl(i, t); })),
+    h('div', {class:'row between'},
+      h('span', {class:'muted'}, ans, ' of ', pc, ' answered'),
+      h('button', {class:'btn', type:'button', onclick:revealNow}, 'Show results now'))));
+  updateAnswered();
+}
+
+function counts(i){
+  var c = [0, 0, 0, 0];
+  H.players.forEach(function(p){ var d = H.ans.get(p.id), a = d && d.a && d.a[i]; if (a && a.c >= 0 && a.c < 4) c[a.c]++; });
+  return c;
+}
+function boardList(rows, meId, limit){
+  return h('ol', {class:'board'}, rows.slice(0, limit).map(function(r, i){
+    return h('li', {class: r.u === meId ? 'me' : ''}, h('span', {class:'rk'}, String(i + 1)), h('span', {class:'nm', dir:'auto'}, r.n), h('span', {class:'sc'}, String(r.s)));
+  }));
+}
+function viewHReveal(){
+  var i = H.qIndex, q = H.session.questions[i], c = counts(i), correct = H.key.answers[i];
+  var total = Math.max(1, c[0] + c[1] + c[2] + c[3]);
+  var last = i >= H.session.total - 1;
+  mount(h('div', {class:'stack'},
+    h('div', {class:'meta'}, 'Results · question ' + (i + 1) + ' of ' + H.session.total),
+    h('h2', {class:'qtext', dir:'auto'}, q.q),
+    h('div', {class:'opts'}, q.o.map(function(t, j){ return optEl(j, t, {right:j === correct, bar:Math.round(c[j] / total * 100), count:c[j]}); })),
+    h('div', {class:'panel stack'}, h('h3', {style:'font-size:20px'}, 'Leaderboard'), boardList(H.board, null, 5)),
+    h('div', {class:'row'},
+      h('button', {class:'btn primary big', type:'button', onclick:function(){ last ? finishQuiz() : startQuestion(i + 1); }}, last ? 'Finish and show final results' : 'Next question'))));
+}
+
+function viewHEnd(){
+  var n = Math.max(1, H.players.length);
+  var perQ = H.session.questions.map(function(q, i){
+    var ok = 0;
+    H.players.forEach(function(p){ var d = H.ans.get(p.id), a = d && d.a && d.a[i]; if (a && a.c === H.key.answers[i]) ok++; });
+    return {q:q.q, pct:Math.round(ok / n * 100)};
+  });
+  var closeBtn = h('button', {class:'btn danger', type:'button'}, 'Close session and delete its data');
+  var armed = false;
+  closeBtn.addEventListener('click', function(){
+    if (!armed){ armed = true; closeBtn.textContent = 'Click again to confirm. Students lose their review.'; return; }
+    closeSession();
+  });
+  var csv = h('button', {class:'btn', type:'button', onclick:function(){ downloadCsv(); }}, 'Download results (CSV)');
+  mount(h('div', {class:'stack'},
+    h('div', {}, h('span', {class:'meta'}, H.session.title), h('h2', {style:'font-size:30px; margin-top:4px'}, 'Final results')),
+    h('div', {class:'panel stack'}, h('h3', {style:'font-size:20px'}, 'Top of the room'), boardList(H.board, null, 10)),
+    h('div', {class:'panel stack'}, h('h3', {style:'font-size:20px'}, 'Hardest questions first'),
+      h('ol', {class:'board'}, perQ.map(function(x, i){ return {x:x, i:i}; }).sort(function(a, b){ return a.x.pct - b.x.pct; }).map(function(o){
+        return h('li', {}, h('span', {class:'rk'}, 'Q' + (o.i + 1)), h('span', {class:'nm', dir:'auto'}, o.x.q), h('span', {class:'sc'}, o.x.pct + '%'));
+      }))),
+    h('p', {class:'hint'}, 'Students can read their mistakes and explanations on their own screens now. Keep this session open until they are done, and download the results before closing.'),
+    h('div', {class:'row'}, csv, closeBtn)));
+}
+
+function downloadCsv(){
+  function esc(s){ s = String(s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  var lines = ['Rank,Name,Score,Correct answers,Questions'];
+  H.board.forEach(function(r, i){ lines.push([i + 1, esc(r.n), r.s, r.c, H.session.total].join(',')); });
+  var blob = new Blob(['﻿' + lines.join('\n')], {type:'text/csv;charset=utf-8'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (H.session.title || 'quiz').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-results.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+}
+
+async function closeSession(){
+  stopTicker();
+  var code = H.code;
+  try {
+    if (code){
+      var first = ['keys', 'scores', 'reviews', 'players', 'ans'].map(function(p){ return R(p + '/' + code).remove().catch(function(){}); });
+      await Promise.all(first);
+      await R('sessions/' + code).remove();
+    }
+  } catch(e){}
+  hostUnsubscribe();
+  store.del('amphi.code');
+  H.code = null; H.session = null; H.key = null; H.players = []; H.ans = new Map(); H.board = []; H.view = 'setup';
+  renderHost();
+}
+
+/* =====================================================================
+   STUDENT
+   ===================================================================== */
+function renderStudent(){
+  if (role !== 'student') return;
+  S.ui = {};
+  if (S.view === 'join') return viewJoin();
+  var ses = S.session;
+  if (!ses){ mount(h('div', {class:'wait'}, h('div', {class:'dots'}, h('i'), h('i'), h('i')), h('p', {class:'muted'}, 'Connecting…'))); return; }
+  if (ses.status === 'lobby') return viewWait();
+  if (ses.status === 'question') return viewSQuestion();
+  if (ses.status === 'reveal') return viewSReveal();
+  if (ses.status === 'finished') return viewSEnd();
+}
+
+function viewJoin(){
+  var name = h('input', {id:'sname', type:'text', maxlength:'40', autocomplete:'name', value:S.name || store.get('amphi.name') || '', placeholder:'Your name'});
+  var code = h('input', {id:'scode', type:'text', inputmode:'numeric', maxlength:'4', value:hashCode() || S.code || '', placeholder:'4-digit code'});
+  var msg = h('div', {'aria-live':'polite'});
+  var btn = h('button', {class:'btn primary big', type:'button'}, 'Join the quiz');
+  if (S.err){ msg.append(notice(S.err, true)); }
+  btn.addEventListener('click', async function(){
+    var n = name.value.trim(), c = code.value.trim();
+    if (!n || !/^\d{4}$/.test(c)){ msg.replaceChildren(notice('Enter your name and the 4-digit code.', true)); return; }
+    btn.disabled = true;
+    try { await studentJoin(c, n); }
+    catch(e){
+      btn.disabled = false;
+      msg.replaceChildren(notice(e === 'nosession' ? 'No live quiz has this code. Check it with your teacher.' : 'Joining failed. Check your connection and try again.', true));
+    }
+  });
+  mount(h('div', {class:'stack'},
+    h('div', {}, h('h1', {style:'font-size:clamp(30px,7vw,44px)'}, 'Join the quiz'),
+      h('p', {class:'lead', style:'margin-top:8px'}, 'Type your name, then wait for your teacher to start. Each question has a time limit, so keep your phone ready.')),
+    h('div', {class:'panel stack'},
+      h('div', {}, h('label', {for:'sname'}, 'Your name'), name),
+      h('div', {}, h('label', {for:'scode'}, 'Quiz code'), code),
+      btn, msg)));
+}
+
+async function studentJoin(code, name){
+  var s = await R('sessions/' + code).get();
+  if (!s.exists()) throw 'nosession';
+  await R('players/' + code + '/' + uid).set({name:name, joinedAt:Date.now()});
+  var mine = await R('ans/' + code + '/' + uid).get();
+  if (mine.exists()){ S.myAns = mine.val().a || {}; }
+  else { S.myAns = {}; await R('ans/' + code + '/' + uid).set({joined:true}); }
+  store.set('amphi.name', name);
+  S.name = name; S.code = code; S.err = ''; S.curQ = -2; S.review = null; S.board = [];
+  studentUnsubscribe();
+  watch('sessions/' + code, onSession);
+  watch('scores/' + code, function(snap){
+    var v = snap.val();
+    S.board = (v && v.board) ? Array.prototype.slice.call(v.board) : [];
+    if (role === 'student' && S.session && (S.session.status === 'reveal' || S.session.status === 'finished')) renderStudent();
+  });
+  watch('players/' + code, function(snap){
+    S.players = snap.numChildren();
+    if (S.ui.count) S.ui.count.textContent = String(S.players);
+  });
+  S.view = 'play';
+  renderStudent();
+}
+function watch(path, fn){
+  var r = R(path), cb = r.on('value', fn, function(){});
+  S.unsubs.push(function(){ r.off('value', cb); });
+}
+function studentUnsubscribe(){ S.unsubs.forEach(function(u){ try { u(); } catch(e){} }); S.unsubs = []; }
+
+function onSession(snap){
+  if (!snap.exists()){
+    S.session = null; S.view = 'join'; S.err = 'This quiz was closed by the host.';
+    stopStudentTick(); studentUnsubscribe();
+    renderStudent();
+    return;
+  }
+  var d = snap.val();
+  d.questions = Array.prototype.slice.call(d.questions || []).map(function(q){ return {q:q.q, o:Array.prototype.slice.call(q.o || [])}; });
+  var prev = S.session;
+  S.session = d;
+  if (d.status === 'question'){
+    if (S.curQ !== d.qIndex){
+      S.curQ = d.qIndex; S.qRecv = performance.now(); S.locked = !!S.myAns[d.qIndex];
+      renderStudent();
+      startStudentTick();
+    }
+    return;
+  }
+  stopStudentTick();
+  if (d.status === 'finished' && !S.review && !S.reviewWatch){
+    S.reviewWatch = true;
+    watch('reviews/' + S.code, function(rs){
+      var v = rs.val();
+      if (v && v.items){
+        S.review = Array.prototype.slice.call(v.items).map(function(it){ return {q:it.q, o:Array.prototype.slice.call(it.o || []), a:it.a, e:it.e || ''}; });
+        if (S.session && S.session.status === 'finished') renderStudent();
+      }
+    });
+  }
+  if (!prev || prev.status !== d.status) renderStudent();
+}
+
+function viewWait(){
+  var count = h('b', {}, String(S.players));
+  S.ui = {count:count};
+  mount(h('div', {class:'wait'},
+    h('div', {class:'dots'}, h('i'), h('i'), h('i')),
+    h('h2', {style:'font-size:30px'}, 'You are in, ' + S.name),
+    h('p', {class:'lead'}, 'Waiting for the host to start the quiz.'),
+    h('p', {class:'muted'}, count, ' joined so far')));
+}
+
+function startStudentTick(){
+  stopStudentTick();
+  S.tick = setInterval(function(){
+    var ses = S.session;
+    if (!ses || ses.status !== 'question') return;
+    var total = ses.seconds * 1000, left = Math.max(0, total - (performance.now() - S.qRecv));
+    var u = S.ui;
+    if (u.num && document.body.contains(u.num)){
+      u.num.textContent = String(Math.ceil(left / 1000));
+      u.bar.style.transform = 'scaleX(' + (left / total) + ')';
+      u.timer.classList.toggle('low', left <= 5000);
+    }
+    if (left <= 0 && !S.locked){ S.locked = true; if (u.opts) markLocked(); }
+  }, 100);
+}
+function stopStudentTick(){ if (S.tick){ clearInterval(S.tick); S.tick = null; } }
+
+function viewSQuestion(){
+  var ses = S.session, i = ses.qIndex, q = ses.questions[i];
+  var num = h('span', {class:'timer-num'}, String(ses.seconds));
+  var bar = h('i');
+  var timer = h('div', {class:'timer'}, h('div', {class:'timer-track'}, bar), num);
+  var status = h('p', {class:'muted', 'aria-live':'polite'});
+  var optWrap = h('div', {class:'opts'});
+  var mineA = S.myAns[i];
+  q.o.forEach(function(t, j){
+    var b = h('button', {class:'opt' + (mineA && mineA.c === j ? ' sel' : ''), type:'button', disabled: S.locked},
+      h('span', {class:'ltr'}, LETTERS[j]), h('span', {class:'txt', dir:'auto'}, t));
+    b.addEventListener('click', function(){ pick(i, j); });
+    optWrap.append(b);
+  });
+  S.ui = {num:num, bar:bar, timer:timer, opts:optWrap, status:status};
+  mount(h('div', {class:'stack'},
+    h('div', {class:'meta'}, 'Question ' + (i + 1) + ' of ' + ses.total),
+    timer,
+    h('h2', {class:'qtext', dir:'auto'}, q.q),
+    optWrap, status));
+  if (S.locked) markLocked();
+}
+function markLocked(){
+  var u = S.ui;
+  if (!u.opts) return;
+  Array.prototype.forEach.call(u.opts.children, function(b){ b.disabled = true; });
+  var a = S.myAns[S.session.qIndex];
+  u.status.textContent = a ? 'Answer locked in. Waiting for the others…' : 'Time is up. Waiting for the results…';
+}
+async function pick(i, j){
+  if (S.locked) return;
+  S.locked = true;
+  var ses = S.session, t = Math.min(performance.now() - S.qRecv, ses.seconds * 1000);
+  var rec = {c:j, t:Math.round(t)};
+  S.myAns[i] = rec;
+  Array.prototype.forEach.call(S.ui.opts.children, function(b, k){ b.classList.toggle('sel', k === j); });
+  markLocked();
+  try { await R('ans/' + S.code + '/' + uid + '/a/' + i).set(rec); }
+  catch(e){ if (S.ui.status) S.ui.status.textContent = 'Your answer could not be saved. Tell your teacher.'; }
+}
+
+function myRank(){
+  var idx = S.board.findIndex(function(r){ return r.u === uid; });
+  return idx < 0 ? null : {rank:idx + 1, row:S.board[idx], of:S.board.length};
+}
+function viewSReveal(){
+  var ses = S.session, i = ses.qIndex, q = ses.questions[i], correct = ses.correct;
+  var mine = S.myAns[i];
+  var ok = !!mine && mine.c === correct;
+  var earned = pts(ok, mine ? mine.t : 0, ses.seconds);
+  var r = myRank();
+  mount(h('div', {class:'stack'},
+    h('div', {class:'meta'}, 'Question ' + (i + 1) + ' of ' + ses.total),
+    h('div', {class:'verdict ' + (ok ? 'ok' : 'bad')}, ok ? 'Correct  +' + earned : (mine ? 'Not quite' : 'No answer')),
+    h('h2', {class:'qtext', dir:'auto', style:'font-size:22px'}, q.q),
+    h('div', {class:'opts'}, q.o.map(function(t, j){
+      var cls = 'opt' + (j === correct ? ' right' : (mine && mine.c === j ? ' wrong' : ''));
+      return h('div', {class:cls}, h('span', {class:'ltr'}, LETTERS[j]), h('span', {class:'txt', dir:'auto'}, t),
+        j === correct ? h('span', {class:'tag'}, 'Correct') : (mine && mine.c === j ? h('span', {class:'tag'}, 'Your answer') : null));
+    })),
+    r ? h('div', {class:'panel row between'}, h('span', {}, 'Your rank'), h('b', {style:'font:700 22px var(--font-mono)'}, '#' + r.rank + ' of ' + r.of + ' · ' + r.row.s + ' pts')) : null,
+    h('p', {class:'muted'}, 'Next question coming up…')));
+}
+
+function viewSEnd(){
+  var r = myRank();
+  var items = S.review;
+  var total = S.session.total;
+  var right = 0;
+  if (items) items.forEach(function(it, i){ var a = S.myAns[i]; if (a && a.c === it.a) right++; });
+  var list = h('div', {class:'review'});
+  function paint(){
+    list.replaceChildren();
+    if (!items){ list.append(h('p', {class:'muted'}, 'Loading your review…')); return; }
+    items.forEach(function(it, i){
+      var a = S.myAns[i], hit = !!a && a.c === it.a;
+      if (S.onlyMiss && hit) return;
+      list.append(h('article', {class:'ritem ' + (hit ? 'hit' : 'miss')},
+        h('div', {class:'row between'}, h('span', {class:'meta'}, 'Question ' + (i + 1)), h('span', {class:'pill ' + (hit ? 'ok' : 'bad')}, hit ? 'Correct' : (a ? 'Wrong' : 'No answer'))),
+        h('p', {dir:'auto', style:'font-weight:600'}, it.q),
+        h('p', {dir:'auto'}, 'Your answer: ', a ? LETTERS[a.c] + '. ' + it.o[a.c] : 'none (time ran out)'),
+        hit ? null : h('p', {dir:'auto'}, 'Correct answer: ', LETTERS[it.a] + '. ' + it.o[it.a]),
+        it.e ? h('div', {class:'why', dir:'auto'}, h('b', {}, 'Why: '), it.e) : null));
+    });
+    if (!list.children.length) list.append(notice('No mistakes to review. Well done.'));
+  }
+  var toggle = h('div', {class:'seg'},
+    h('button', {type:'button', 'aria-pressed':String(!S.onlyMiss), onclick:function(){ S.onlyMiss = false; renderStudent(); }}, 'All questions'),
+    h('button', {type:'button', 'aria-pressed':String(S.onlyMiss), onclick:function(){ S.onlyMiss = true; renderStudent(); }}, 'Only my mistakes'));
+  mount(h('div', {class:'stack'},
+    h('div', {}, h('span', {class:'meta'}, S.session.title), h('h2', {style:'font-size:30px; margin-top:4px'}, 'Quiz finished')),
+    h('div', {class:'panel stack'},
+      r ? h('div', {class:'row between'}, h('span', {}, 'Your rank'), h('b', {style:'font:700 24px var(--font-mono)'}, '#' + r.rank + ' of ' + r.of)) : null,
+      r ? h('div', {class:'row between'}, h('span', {}, 'Score'), h('b', {style:'font:700 24px var(--font-mono)'}, r.row.s + ' pts')) : null,
+      items ? h('div', {class:'row between'}, h('span', {}, 'Correct answers'), h('b', {style:'font:700 24px var(--font-mono)'}, right + ' / ' + total)) : null),
+    h('div', {class:'panel stack'}, h('h3', {style:'font-size:20px'}, 'Top of the room'), boardList(S.board, uid, 5)),
+    h('div', {class:'row between'}, h('h3', {style:'font-size:22px'}, 'Review your answers'), toggle),
+    list));
+  paint();
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
